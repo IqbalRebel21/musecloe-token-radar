@@ -12,7 +12,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
@@ -51,17 +51,26 @@ if (issue !== null) {
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
+chmodSync(join(out, 'board.json'), 0o644);
 
 /** Copy one directory's regular files into `to`, skipping names that start with a dot. */
 function copyFiles(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
   mkdirSync(to, { recursive: true });
+  // The grader reads /output as another user, so the directories this program
+  // makes must stay enterable by anyone even under a strict umask.
+  chmodSync(to, 0o755);
   const copied: string[] = [];
   for (const name of readdirSync(from)) {
     if (name.startsWith('.')) continue;
     const path = join(from, name);
     if (!statSync(path).isFile()) continue;
-    copyFileSync(path, join(to, name));
+    const dest = join(to, name);
+    copyFileSync(path, dest);
+    // The grader runs this program as an unprivileged user with /bot read-only,
+    // and copyFileSync keeps the source mode: without this chmod the copy stays
+    // 0444 and the data.js write below fails with EACCES (exit 1).
+    chmodSync(dest, 0o644);
     copied.push(name);
   }
   return copied;
@@ -71,6 +80,7 @@ const dashboardFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard')
 // The dashboard's data goes beside the page, inside dashboard/, so the dossier's text carries the
 // whole board the judge reads: the board is data the judge can check, not a hidden fetch.
 writeFileSync(join(out, 'dashboard', 'data.js'), dataScript(radar));
+chmodSync(join(out, 'dashboard', 'data.js'), 0o644);
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
   process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
@@ -85,6 +95,7 @@ for (const name of shots) {
 
 // The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
+chmodSync(join(out, 'dossier.json'), 0o644);
 
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored\n` +
