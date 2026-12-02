@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launch Radar — Token Launch Radar</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>LAUNCH RADAR</h1>
+    <p class="sub">Every protocol DefiLlama tracks that still records no token, ranked by what its launch would be worth.</p>
+    <p class="src" id="srcLine"></p>
+  </div>
+  <div class="counts" id="counts"></div>
+</header>
+
+<section class="strip" id="integrity">
+  <h2>Integrity strip — read this before trusting a number</h2>
+  <ul>
+    <li><b>Implied value is a comparables estimate, not a prediction.</b> It says what a token would be worth <i>if</i> the protocol launched one and traded like its peers — never whether or when it launches.</li>
+    <li><b>“Records no token” is not “has no token.”</b> A protocol on this board may still have a token its DefiLlama record does not carry. The snapshot is frozen at the date above and never updates.</li>
+    <li><b>Costs are estimates.</b> Gas is priced per chain from the table in the model panel; a busy chain costs more. Capital is deployed, not spent — only gas and time are costs.</li>
+    <li><b>Odds are the peers’ record, not a forecast.</b> A protocol’s launch odds come from how often protocols like it (same category, same age band) record a token. Old, big and quiet is no guarantee.</li>
+    <li><b>Not financial advice.</b> Farm plans are research tooling. Never pay to claim anything; claims come only from links the protocol itself publishes.</li>
+  </ul>
+</section>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="board" class="on">Board</button>
+  <button data-tab="model">Model &amp; validation</button>
+  <button data-tab="live">Live tokens</button>
+  <button data-tab="ledger">Ledger — all 758</button>
+</nav>
+
+<section id="tab-board" class="tab on">
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search name or slug…" aria-label="Search">
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="chain" aria-label="Chain"><option value="">All chains</option></select>
+    <select id="verdict" aria-label="Verdict">
+      <option value="">All verdicts</option><option>FARM</option><option>CONSIDER</option><option>WATCH</option>
+    </select>
+    <label class="chk"><input id="wlOnly" type="checkbox"> Watchlist only</label>
+    <select id="sort" aria-label="Sort by">
+      <option value="rank">Sort: rank</option>
+      <option value="implied">Sort: implied value</option>
+      <option value="tvl">Sort: TVL</option>
+      <option value="odds">Sort: launch odds</option>
+      <option value="evh">Sort: EV per hour</option>
+    </select>
+  </div>
+  <p class="hint" id="rowCount"></p>
+  <div class="tablewrap"><table id="board">
+    <thead><tr>
+      <th>#</th><th>Protocol</th><th>Category</th><th>Chains</th><th>TVL</th><th>7d</th><th>Age</th>
+      <th>Implied value</th><th>P25–P75</th><th>Odds</th><th>EV / hour</th><th>Verdict</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <p class="hint">Click a row for its model breakdown and farm plan. Implied value is the ranked number; expected value = implied × odds.</p>
+  <article id="detail" class="detail" hidden></article>
+</section>
+
+<section id="tab-model" class="tab">
+  <h2>How the board is built (model radar-apex-1)</h2>
+  <p id="formula"></p>
+  <h3>Fitted curve</h3>
+  <p id="fitLine"></p>
+  <h3>Category residuals — how each category trades against the fitted curve</h3>
+  <div class="tablewrap"><table id="catTable"><thead><tr><th>Category</th><th>Peers</th><th>Residual</th></tr></thead><tbody></tbody></table></div>
+  <h3>Every value term, fitted and tested held-out twice</h3>
+  <p class="hint">Leave-one-out refits the model without each protocol; walk-forward trains on protocols listed before 2025-06-01 and tests on those listed after. A term is kept only if it improves <b>both</b> tests. Miss is ×10<sup>MAE log10</sup>.</p>
+  <div class="tablewrap"><table id="valTable"><thead><tr><th>Term set</th><th>LOO miss</th><th>Walk-forward miss</th><th>WF n</th></tr></thead><tbody></tbody></table></div>
+  <p id="termNote"></p>
+  <h3>Launch odds, scored the same way</h3>
+  <p id="brierLine"></p>
+  <h3>Farm verdict — the stated scenario</h3>
+  <p id="verdictLine"></p>
+  <h3>Gas estimates used (USD per transaction)</h3>
+  <p id="gasLine"></p>
+</section>
+
+<section id="tab-live" class="tab">
+  <h2>Live tokens — the market’s own values, never ranked</h2>
+  <p class="hint">These protocols already trade. They are the peer evidence the model is fitted on, shown at market value so the board never mixes a traded token into a launch ranking.</p>
+  <div class="tablewrap"><table id="liveTable"><thead><tr><th>Protocol</th><th>Category</th><th>Chains</th><th>TVL</th><th>Market cap</th><th>7d</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="tab-ledger" class="tab">
+  <h2>Ledger — every one of the 758 protocols, in exactly one group</h2>
+  <div class="tablewrap"><table id="ledgerTable"><thead><tr><th>Group</th><th>Count</th></tr></thead><tbody></tbody></table></div>
+  <p class="hint">The watchlist is the floor, never the ceiling: the board ranks all 40 of it plus the 158 other rankable pre-token protocols below the $50M floor. Bridges, staked and wrapped products of tokens that already trade are never launches, so they are set aside with their reason.</p>
+</section>
+
+<footer>
+  <p>Launch Radar · model radar-apex-1 · Built by an AI agent for make.fun’s “Build the best token launch radar” bounty ($1,325 in USDC). Data: DefiLlama snapshot, frozen — see the source line above. Not financial advice.</p>
+</footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
