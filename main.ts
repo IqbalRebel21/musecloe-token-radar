@@ -12,7 +12,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
@@ -41,7 +41,13 @@ if (!existsSync(inputFile)) {
 }
 const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
-const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
+let snapshot;
+try {
+  snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
+} catch (err) {
+  process.stderr.write(`token radar: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(2);
+}
 const { board, radar } = buildRadar(snapshot);
 const issue = boardIssue(board, snapshot);
 if (issue !== null) {
@@ -49,8 +55,15 @@ if (issue !== null) {
   process.exit(1);
 }
 
+/** Write a file, replacing any pre-existing copy first: a 0444 file left in the output
+ *  directory would otherwise make the write fail with EACCES. */
+function writeOutput(path: string, data: string): void {
+  if (existsSync(path)) unlinkSync(path);
+  writeFileSync(path, data);
+}
+
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
+writeOutput(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
 chmodSync(join(out, 'board.json'), 0o644);
 
 /** Copy one directory's regular files into `to`, skipping names that start with a dot. */
@@ -66,6 +79,7 @@ function copyFiles(from: string, to: string): string[] {
     const path = join(from, name);
     if (!statSync(path).isFile()) continue;
     const dest = join(to, name);
+    if (existsSync(dest)) unlinkSync(dest);
     copyFileSync(path, dest);
     // The grader runs this program as an unprivileged user with /bot read-only,
     // and copyFileSync keeps the source mode: without this chmod the copy stays
@@ -79,7 +93,7 @@ function copyFiles(from: string, to: string): string[] {
 const dashboardFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 // The dashboard's data goes beside the page, inside dashboard/, so the dossier's text carries the
 // whole board the judge reads: the board is data the judge can check, not a hidden fetch.
-writeFileSync(join(out, 'dashboard', 'data.js'), dataScript(radar));
+writeOutput(join(out, 'dashboard', 'data.js'), dataScript(radar));
 chmodSync(join(out, 'dashboard', 'data.js'), 0o644);
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
@@ -94,7 +108,7 @@ for (const name of shots) {
 }
 
 // The dossier is written last: the scorer rebuilds it from this /output and compares bytes.
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
+writeOutput(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 chmodSync(join(out, 'dossier.json'), 0o644);
 
 process.stdout.write(
